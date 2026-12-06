@@ -2179,6 +2179,10 @@
       .input-grid { display: grid; grid-template-columns: 112px minmax(0, 1fr) 222px 28px; column-gap: 16px; align-items: center; }
     }
 
+    /* Saat menyimpan ke server */
+    body.is-busy { cursor: progress; }
+    body.is-busy .modal button[type="submit"], body.is-busy .stat-btn { opacity: .6; pointer-events: none; }
+
     /* Collapse halus (buka/tutup) */
     .collapse-wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .25s ease; }
     .collapse-wrap.open { grid-template-rows: 1fr; }
@@ -2230,6 +2234,7 @@
         </div>
         <p id="loginError" class="hidden mt-1.5 text-[11px] font-medium text-rose-600"></p>
       </div>
+      <p id="loginStatus" class="hidden"></p>
       <button type="submit" id="loginBtn" class="btn btn-primary w-full h-9"><i class="fa-solid fa-lock-open"></i>Masuk</button>
       <p class="text-[10.5px] text-slate-400 text-center leading-snug">
         PIN bersifat rahasia untuk tiap terminal. Lupa PIN? Hubungi Admin Pusat untuk atur ulang.
@@ -2905,161 +2910,17 @@
       RINGAN: { rank: 2, chip: 'bg-sky-100 text-sky-800',     hex: '0284C7' }
     };
 
-    const AREAS = [
-      { code: 'TELUK_BAYUR', name: 'TPK Teluk Bayur', group: 'LUAR_PRIOK', submittedAt: '07:18', pic: 'Agus' },
-      { code: 'PANJANG', name: 'TPK Panjang', group: 'LUAR_PRIOK', submittedAt: '07:10', pic: 'Sofwan Eff' },
-      { code: 'PONTIANAK', name: 'TPK Pontianak', group: 'LUAR_PRIOK', submittedAt: '07:05', pic: 'Yuris Dharmawan' },
-      { code: 'PALEMBANG', name: 'TPK Palembang', group: 'LUAR_PRIOK', submittedAt: null, pic: 'M. Fadli' },
-      { code: 'JAMBI', name: 'TPK Jambi', group: 'LUAR_PRIOK', submittedAt: '07:12', pic: 'PIC Jambi' },
-      { code: 'TP1_Z1', name: 'TP 1 Zona 1 (T009)', group: 'PRIOK', submittedAt: '07:15', pic: 'PIC T009' },
-      { code: 'TP1_Z2', name: 'TP 1 Zona 2 (ADP)', group: 'PRIOK', submittedAt: '07:20', pic: 'PIC ADP' },
-      { code: 'TP1_Z3', name: 'TP 1 Zona 3 (DHU)', group: 'PRIOK', submittedAt: '07:22', pic: 'PIC DHU' },
-      { code: 'TP2_DOM', name: 'TP 2 Domestik', group: 'PRIOK', submittedAt: '07:25', pic: 'PIC TP2 Dom' },
-      { code: 'TP2_INT', name: 'TP 2 Internasional', group: 'PRIOK', submittedAt: '07:28', pic: 'PIC TP2 Int' },
-      { code: 'ATS', name: 'ATS (Lap 217x-223x)', group: 'PRIOK', submittedAt: '07:19', pic: 'PIC ATS' }
-    ];
+    /* ---------- Koneksi Supabase ----------
+     * URL & anon key ini memang aman berada di website publik:
+     * semua hak tulis dijaga oleh Row Level Security + fungsi RPC di database.
+     * JANGAN pernah menaruh service_role / secret key di file ini. */
+    const SUPABASE_URL = 'https://oeqrbuzaycbszkilqohc.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9lcXJidXpheWNic3praWxxb2hjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1MDM2MzEsImV4cCI6MjExMjA3OTYzMX0.EURWLuwaGEXu2X2Iipy5OE7MAwBZReRe-a1uplaF28Y';
 
-    let masterEquipment = [
-      // TPK TELUK BAYUR
-      { id: 'tb_glc01', area: 'TELUK_BAYUR', code: 'GLC-01', category: 'BERTH_CRANE', isK3: false, readiness: 'WITH_NOTES', note: 'Penggantian drive hoist selesai dipasang', mitigation: 'Siap operasi, menunggu pengetesan operator' },
-      { id: 'tb_glc02', area: 'TELUK_BAYUR', code: 'GLC-02', category: 'BERTH_CRANE', isK3: false, readiness: 'NOT_READY', note: 'Kebocoran pada gearbox luffing', mitigation: '' },
-      { id: 'tb_glc03', area: 'TELUK_BAYUR', code: 'GLC-03', category: 'BERTH_CRANE', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'tb_glc04', area: 'TELUK_BAYUR', code: 'GLC-04', category: 'BERTH_CRANE', isK3: false, readiness: 'WITH_NOTES', note: 'Spreader 20-40ft dalam pemantauan', mitigation: 'Operasi menggunakan penguncian spreader manual' },
-      { id: 'tb_rtg01', area: 'TELUK_BAYUR', code: 'RTG-01', category: 'YARD_CRANE', isK3: false, readiness: 'WITH_NOTES', note: 'Cylinder Crossing Bocor ringan', mitigation: 'Bisa operasi dengan penambahan oli berkala' },
-      { id: 'tb_rtg02', area: 'TELUK_BAYUR', code: 'RTG-02', category: 'YARD_CRANE', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'tb_rtg03', area: 'TELUK_BAYUR', code: 'RTG-03', category: 'YARD_CRANE', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'tb_rst02', area: 'TELUK_BAYUR', code: 'RST-02', category: 'SUPPORT', isK3: false, readiness: 'NOT_READY', note: 'Unit mengalami accident dan dalam proses klaim asuransi', mitigation: '' },
-      { id: 'tb_rst03', area: 'TELUK_BAYUR', code: 'RST-03', category: 'SUPPORT', isK3: true, readiness: 'NOT_READY', note: 'Inventarisasi kebutuhan suku cadang oleh ATPM', mitigation: '' },
-      { id: 'tb_flt07', area: 'TELUK_BAYUR', code: 'FLT-07', category: 'SUPPORT', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'tb_hdt06', area: 'TELUK_BAYUR', code: 'HDT-06', category: 'MOVER', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'tb_hdt08', area: 'TELUK_BAYUR', code: 'HDT-08', category: 'MOVER', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'tb_hdt09', area: 'TELUK_BAYUR', code: 'HDT-09', category: 'MOVER', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'tb_ttr11', area: 'TELUK_BAYUR', code: 'TTR-11', category: 'MOVER', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'tb_ttr12', area: 'TELUK_BAYUR', code: 'TTR-12', category: 'MOVER', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'tb_ttr14', area: 'TELUK_BAYUR', code: 'TTR-14', category: 'MOVER', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'tb_ttr15', area: 'TELUK_BAYUR', code: 'TTR-15', category: 'MOVER', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'tb_ttr16', area: 'TELUK_BAYUR', code: 'TTR-16', category: 'MOVER', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-
-      // TPK PANJANG
-      { id: 'pj_qcc01', area: 'PANJANG', code: 'QCC-01', category: 'BERTH_CRANE', isK3: false, readiness: 'NOT_READY', note: 'Cable basket spreader damaged (korosi)', mitigation: '' },
-      { id: 'pj_qcc02', area: 'PANJANG', code: 'QCC-02', category: 'BERTH_CRANE', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'pj_qcc03', area: 'PANJANG', code: 'QCC-03', category: 'BERTH_CRANE', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'pj_qcc04', area: 'PANJANG', code: 'QCC-04', category: 'BERTH_CRANE', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'pj_rtg01', area: 'PANJANG', code: 'RTG-01', category: 'YARD_CRANE', isK3: false, readiness: 'WITH_NOTES', note: 'Pasca modifikasi motor & brake trolley', mitigation: 'Beroperasi normal dalam monitoring mekanik' },
-      { id: 'pj_rtg02', area: 'PANJANG', code: 'RTG-02', category: 'YARD_CRANE', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'pj_rtg03', area: 'PANJANG', code: 'RTG-03', category: 'YARD_CRANE', isK3: false, readiness: 'NOT_READY', note: 'Adjustment Wire Rope Hoist & penggantian injector (waiting parts)', mitigation: '' },
-      { id: 'pj_rst03', area: 'PANJANG', code: 'RST-03', category: 'SUPPORT', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'pj_ttr19', area: 'PANJANG', code: 'TTR-19', category: 'MOVER', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'pj_ttr21', area: 'PANJANG', code: 'TTR-21', category: 'MOVER', isK3: false, readiness: 'NOT_READY', note: 'Engine Low power & dinamo starter damaged (waiting parts)', mitigation: '' },
-
-      // TPK PONTIANAK
-      { id: 'pt_qcc03', area: 'PONTIANAK', code: 'QCC-03', category: 'BERTH_CRANE', isK3: false, readiness: 'WITH_NOTES', note: 'Waiting part canview ifm EC 2087', mitigation: 'Operasi normal menggunakan indikator panel cadangan' },
-      { id: 'pt_qcc04', area: 'PONTIANAK', code: 'QCC-04', category: 'BERTH_CRANE', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'pt_rmg01', area: 'PONTIANAK', code: 'RMGC-01', category: 'YARD_CRANE', isK3: false, readiness: 'WITH_NOTES', note: 'Melengkapi part sensor yang kurang', mitigation: 'Beroperasi normal di blok CY dengan kecepatan standar' },
-      { id: 'pt_rmg03', area: 'PONTIANAK', code: 'RMGC-03', category: 'YARD_CRANE', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'pt_rst01', area: 'PONTIANAK', code: 'RST-001', category: 'SUPPORT', isK3: false, readiness: 'NOT_READY', note: 'Penggantian seal floating brake roda depan', mitigation: '' },
-      { id: 'pt_ttr13', area: 'PONTIANAK', code: 'TTR-13', category: 'MOVER', isK3: false, readiness: 'NOT_READY', note: 'Trouble transmisi maju waiting part', mitigation: '' },
-      { id: 'pt_ttr15', area: 'PONTIANAK', code: 'TTR-15', category: 'MOVER', isK3: false, readiness: 'NOT_READY', note: 'Trouble engine kerusakan pada valve exhaust', mitigation: '' },
-
-      // TPK PALEMBANG
-      { id: 'pl_qcc02', area: 'PALEMBANG', code: 'QCC-02', category: 'BERTH_CRANE', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'pl_qcc03', area: 'PALEMBANG', code: 'QCC-03', category: 'BERTH_CRANE', isK3: false, readiness: 'WITH_NOTES', note: 'Kerusakan blok valve retract 20-40 & sensor hook', mitigation: 'Operasi bongkar muat dibatasi petikemas 20ft' },
-      { id: 'pl_rmg01', area: 'PALEMBANG', code: 'RMGC-01', category: 'YARD_CRANE', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'pl_sil03', area: 'PALEMBANG', code: 'SIL-03', category: 'SUPPORT', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'pl_ttr08', area: 'PALEMBANG', code: 'TTR-08', category: 'MOVER', isK3: true, readiness: 'NOT_READY', note: 'Kerusakan berat transmisi & sasis', mitigation: '' },
-      { id: 'pl_ttr09', area: 'PALEMBANG', code: 'TTR-09', category: 'MOVER', isK3: false, readiness: 'NOT_READY', note: 'Abnormal fungsi brake sistem, perbaikan compressor brake', mitigation: '' },
-
-      // TPK JAMBI
-      { id: 'jb_fjc01', area: 'JAMBI', code: 'FJC-01', category: 'BERTH_CRANE', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'jb_rmg01', area: 'JAMBI', code: 'RMG-01', category: 'YARD_CRANE', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'jb_rst02', area: 'JAMBI', code: 'RST-02', category: 'SUPPORT', isK3: false, readiness: 'NOT_READY', note: 'Proses general overhaul (GOH)', mitigation: '' },
-      { id: 'jb_hdt01', area: 'JAMBI', code: 'HDT-01', category: 'MOVER', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-
-      // TP 1 ZONA 1 (T009)
-      { id: 'z1_qcc01', area: 'TP1_Z1', code: 'QCC-01', category: 'BERTH_CRANE', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'z1_qcc02', area: 'TP1_Z1', code: 'QCC-02', category: 'BERTH_CRANE', isK3: false, readiness: 'WITH_NOTES', note: 'Trouble trolley ringan', mitigation: 'Beroperasi normal dalam pemantauan mekanik' },
-      { id: 'z1_qcc03', area: 'TP1_Z1', code: 'QCC-03', category: 'BERTH_CRANE', isK3: false, readiness: 'WITH_NOTES', note: 'Kerusakan pada engine utama (dalam jadwal overhaul)', mitigation: 'Siap operasi melayani kapal dibackup Mobile Engine sewa' },
-      { id: 'z1_rtg01', area: 'TP1_Z1', code: 'RTG-01', category: 'YARD_CRANE', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'z1_rtg02', area: 'TP1_Z1', code: 'RTG-02', category: 'YARD_CRANE', isK3: false, readiness: 'WITH_NOTES', note: 'Trouble lock unlock spreader', mitigation: 'Beroperasi dengan bantuan teknisi standby di blok' },
-      { id: 'z1_rtg03', area: 'TP1_Z1', code: 'RTG-03', category: 'YARD_CRANE', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'z1_rtg04', area: 'TP1_Z1', code: 'RTG-04', category: 'YARD_CRANE', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'z1_rtg05', area: 'TP1_Z1', code: 'RTG-05', category: 'YARD_CRANE', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'z1_rtg06', area: 'TP1_Z1', code: 'RTG-06', category: 'YARD_CRANE', isK3: false, readiness: 'NOT_READY', note: 'Breakdown GOH (General Overhaul Engine)', mitigation: '' },
-      { id: 'z1_hdt01', area: 'TP1_Z1', code: 'HDT-001', category: 'MOVER', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'z1_hdt02', area: 'TP1_Z1', code: 'HDT-002', category: 'MOVER', isK3: false, readiness: 'NOT_READY', note: 'General overhaul engine', mitigation: '' },
-      { id: 'z1_hdt03', area: 'TP1_Z1', code: 'HDT-003', category: 'MOVER', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'z1_hdt04', area: 'TP1_Z1', code: 'HDT-004', category: 'MOVER', isK3: false, readiness: 'NOT_READY', note: 'Ada kebocoran oli di engine', mitigation: '' },
-      { id: 'z1_hdt05', area: 'TP1_Z1', code: 'HDT-005', category: 'MOVER', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'z1_hdt06', area: 'TP1_Z1', code: 'HDT-006', category: 'MOVER', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'z1_hdt07', area: 'TP1_Z1', code: 'HDT-007', category: 'MOVER', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'z1_hdt08', area: 'TP1_Z1', code: 'HDT-008', category: 'MOVER', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'z1_hdt09', area: 'TP1_Z1', code: 'HDT-009', category: 'MOVER', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'z1_hdt10', area: 'TP1_Z1', code: 'HDT-010', category: 'MOVER', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'z1_hdt11', area: 'TP1_Z1', code: 'HDT-011', category: 'MOVER', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'z1_hdt12', area: 'TP1_Z1', code: 'HDT-012', category: 'MOVER', isK3: false, readiness: 'WITH_NOTES', note: 'Kopling slip saat beban puncak', mitigation: 'Digunakan khusus hauling petikemas kosong / beban ringan' },
-      { id: 'z1_hdt13', area: 'TP1_Z1', code: 'HDT-013', category: 'MOVER', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'z1_hdt14', area: 'TP1_Z1', code: 'HDT-014', category: 'MOVER', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'z1_hdt15', area: 'TP1_Z1', code: 'HDT-015', category: 'MOVER', isK3: false, readiness: 'WITH_NOTES', note: 'Inreyen pasca perbaikan transmisi', mitigation: 'Beroperasi dalam pemantauan suhu & tekanan oli' },
-      { id: 'z1_hdt16', area: 'TP1_Z1', code: 'HDT-016', category: 'MOVER', isK3: true, readiness: 'NOT_READY', note: 'Kerusakan menyeluruh engine & sasis', mitigation: '' },
-      { id: 'z1_hdt17', area: 'TP1_Z1', code: 'HDT-017', category: 'MOVER', isK3: true, readiness: 'NOT_READY', note: 'Kerusakan menyeluruh sistem hidrolik & transmisi', mitigation: '' },
-      { id: 'z1_hdt18', area: 'TP1_Z1', code: 'HDT-018', category: 'MOVER', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'z1_hdt19', area: 'TP1_Z1', code: 'HDT-019', category: 'MOVER', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-
-      // TANJUNG PRIOK (ZONA LAINNYA)
-      { id: 'z2_qcc01', area: 'TP1_Z2', code: 'QCC-01', category: 'BERTH_CRANE', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'z2_rtg01', area: 'TP1_Z2', code: 'RTG-01', category: 'YARD_CRANE', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'z2_rst02', area: 'TP1_Z2', code: 'RST-02', category: 'SUPPORT', isK3: false, readiness: 'NOT_READY', note: 'Dalam proses perbaikan engine', mitigation: '' },
-      { id: 'z2_hdt01', area: 'TP1_Z2', code: 'HDT-01', category: 'MOVER', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-
-      { id: 'z3_qcc01', area: 'TP1_Z3', code: 'QCC-01', category: 'BERTH_CRANE', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'z3_rtg01', area: 'TP1_Z3', code: 'RTG-01', category: 'YARD_CRANE', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'z3_hmc03', area: 'TP1_Z3', code: 'HMC-03', category: 'SUPPORT', isK3: false, readiness: 'NOT_READY', note: 'Gear pinion slewing', mitigation: '' },
-      { id: 'z3_hdt01', area: 'TP1_Z3', code: 'HDT-01', category: 'MOVER', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-
-      { id: 'dom_qcc01', area: 'TP2_DOM', code: 'QCC-01', category: 'BERTH_CRANE', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'dom_rtgc03', area: 'TP2_DOM', code: 'RTGC-03', category: 'YARD_CRANE', isK3: false, readiness: 'WITH_NOTES', note: 'Maintenance preventif berkala', mitigation: 'Siap operasi sewaktu-waktu jika shift padat' },
-      { id: 'dom_rst01', area: 'TP2_DOM', code: 'RST-01', category: 'SUPPORT', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'dom_hdt01', area: 'TP2_DOM', code: 'HDT-01', category: 'MOVER', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-
-      { id: 'int_qcc01', area: 'TP2_INT', code: 'QCC-01', category: 'BERTH_CRANE', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'int_rmgc04', area: 'TP2_INT', code: 'RMGC-04', category: 'YARD_CRANE', isK3: false, readiness: 'NOT_READY', note: 'Perbaikan Spreader (est pengerjaan 3 minggu)', mitigation: '' },
-      { id: 'int_rs46', area: 'TP2_INT', code: 'RS-46', category: 'SUPPORT', isK3: true, readiness: 'NOT_READY', note: 'Breakdown EOL (End of life)', mitigation: '' },
-      { id: 'int_hdt01', area: 'TP2_INT', code: 'HDT-01', category: 'MOVER', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-
-      { id: 'ats_rtg01', area: 'ATS', code: 'RTG-01', category: 'YARD_CRANE', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'ats_rst01', area: 'ATS', code: 'RST-01', category: 'SUPPORT', isK3: false, readiness: 'READY', note: '', mitigation: '' },
-      { id: 'ats_sil01', area: 'ATS', code: 'SIL-01', category: 'SUPPORT', isK3: false, readiness: 'READY', note: '', mitigation: '' }
-    ];
-
-    let breakdownTickets = [
-      { id: 'bd_01', eqId: 'tb_glc02', severity: 'BERAT', bdDate: '2026-09-26', desc: 'Kebocoran pada gearbox luffing', mitigation: '', action: 'Perbaikan gearbox luffing', progress: 'Proses pemasangan bearing', estDate: '2026-12-01', closedDate: '', status: 'OPEN' },
-      { id: 'bd_02', eqId: 'tb_rst02', severity: 'BERAT', bdDate: '2026-01-15', desc: 'Unit mengalami accident dan dalam proses klaim asuransi', mitigation: '', action: 'Dalam proses klaim asuransi', progress: 'Proses klaim asuransi', estDate: '', closedDate: '', status: 'OPEN' },
-      { id: 'bd_03', eqId: 'tb_glc01', severity: 'SEDANG', bdDate: '2026-09-22', desc: 'Penggantian drive hoist selesai dipasang', mitigation: 'Siap operasi, menunggu pengetesan operator', action: 'Perbaikan drive hoist', progress: 'Waiting test operator', estDate: '2026-11-30', closedDate: '', status: 'IN_PROGRESS' },
-      { id: 'bd_04', eqId: 'pj_qcc01', severity: 'BERAT', bdDate: '2026-11-22', desc: 'Cable basket spreader damaged (korosi)', mitigation: '', action: 'Proses penanganan Mekanik', progress: 'Proses pengelasan Spreader', estDate: '2026-11-30', closedDate: '', status: 'IN_PROGRESS' },
-      { id: 'bd_05', eqId: 'pj_rtg03', severity: 'SEDANG', bdDate: '2026-11-03', desc: 'Adjustment Wire Rope Hoist, penggantian bearing pulley & injector', mitigation: '', action: 'Penggantian Pin Cylinder & Injector', progress: 'Waiting parts indent', estDate: '2026-11-30', closedDate: '', status: 'OPEN' },
-      { id: 'bd_06', eqId: 'pt_ttr15', severity: 'BERAT', bdDate: '2026-10-26', desc: 'Trouble engine kerusakan pada valve exhaust', mitigation: '', action: 'Alat di-breakdown-kan, pekerjaan perbaikan', progress: 'Proses pengerjaan dan waiting part', estDate: '2026-12-15', closedDate: '', status: 'OPEN' },
-      { id: 'bd_07', eqId: 'pl_ttr09', severity: 'SEDANG', bdDate: '2026-11-20', desc: 'Abnormal fungsi brake sistem, proses perbaikan compressor brake', mitigation: '', action: 'Perbaikan compressor brake', progress: 'Waiting part', estDate: '2026-12-02', closedDate: '', status: 'OPEN' },
-      // Tiket TP 1 Zona 1 (T009)
-      { id: 'bd_08', eqId: 'z1_hdt04', severity: 'SEDANG', bdDate: '2026-08-15', desc: 'Ada kebocoran oli di engine', mitigation: '', action: 'Dalam proses pengecekan untuk dijadwalkan overhaul', progress: 'Menunggu jadwal masuk workshop', estDate: '', closedDate: '', status: 'IN_PROGRESS' },
-      { id: 'bd_09', eqId: 'z1_qcc03', severity: 'SEDANG', bdDate: '2026-07-04', desc: 'Kerusakan pada engine utama (dalam jadwal overhaul)', mitigation: 'Siap operasi melayani kapal dibackup Mobile Engine sewa', action: 'Jadwal overhaul engine utama', progress: 'Beroperasi normal menggunakan Mobile Engine', estDate: '', closedDate: '', status: 'IN_PROGRESS' },
-      { id: 'bd_10', eqId: 'z1_qcc02', severity: 'RINGAN', bdDate: '2026-11-05', desc: 'Trouble trolley ringan', mitigation: 'Beroperasi normal dalam pemantauan mekanik', action: 'Penyetelan sensor & limit switch trolley', progress: 'Operasi dalam pemantauan', estDate: '', closedDate: '', status: 'IN_PROGRESS' },
-      { id: 'bd_11', eqId: 'z1_rtg02', severity: 'SEDANG', bdDate: '2026-11-10', desc: 'Trouble lock unlock spreader', mitigation: 'Beroperasi dengan bantuan teknisi standby di blok', action: 'Melanjutkan perbaikan trouble lock unlock', progress: 'Dalam proses perbaikan', estDate: '', closedDate: '', status: 'IN_PROGRESS' },
-      { id: 'bd_12', eqId: 'z1_rtg06', severity: 'BERAT', bdDate: '2026-11-12', desc: 'Breakdown GOH (General Overhaul Engine)', mitigation: '', action: 'General overhaul engine', progress: 'Inreyen unit, jadwal test fungsi', estDate: '', closedDate: '', status: 'OPEN' },
-      { id: 'bd_13', eqId: 'z1_hdt02', severity: 'BERAT', bdDate: '2026-11-14', desc: 'General overhaul engine', mitigation: '', action: 'General overhaul engine', progress: 'Proses engine overhaul', estDate: '2026-12-04', closedDate: '', status: 'OPEN' },
-      { id: 'bd_14', eqId: 'z1_hdt12', severity: 'SEDANG', bdDate: '2026-11-18', desc: 'Kopling slip saat beban puncak', mitigation: 'Digunakan khusus hauling petikemas kosong / beban ringan', action: 'Menunggu pengecekan dari tim MTI', progress: 'Menunggu jadwal tim MTI', estDate: '', closedDate: '', status: 'IN_PROGRESS' },
-      { id: 'bd_15', eqId: 'z1_hdt15', severity: 'RINGAN', bdDate: '2026-11-21', desc: 'Inreyen pasca perbaikan transmisi', mitigation: 'Beroperasi dalam pemantauan suhu & tekanan oli', action: 'Monitoring berkala saat operasi', progress: 'Beroperasi dalam pemantauan', estDate: '', closedDate: '', status: 'IN_PROGRESS' },
-      // Unit Info Usulan K3 tetap tercatat di Monitoring Breakdown
-      { id: 'bd_k3_01', eqId: 'tb_rst03', severity: 'BERAT', bdDate: '2025-07-18', desc: 'Inventarisasi kebutuhan suku cadang oleh ATPM', mitigation: '', action: 'Proses administrasi usulan penghapusan aset', progress: 'Menunggu persetujuan penghapusan (K3)', estDate: '', closedDate: '', status: 'OPEN' },
-      { id: 'bd_k3_02', eqId: 'z1_hdt16', severity: 'BERAT', bdDate: '2026-04-10', desc: 'Kerusakan menyeluruh engine & sasis', mitigation: '', action: 'Proses administrasi usulan penghapusan aset', progress: 'Menunggu persetujuan penghapusan (K3)', estDate: '', closedDate: '', status: 'OPEN' },
-      { id: 'bd_k3_03', eqId: 'z1_hdt17', severity: 'BERAT', bdDate: '2026-04-10', desc: 'Kerusakan menyeluruh sistem hidrolik & transmisi', mitigation: '', action: 'Proses administrasi usulan penghapusan aset', progress: 'Menunggu persetujuan penghapusan (K3)', estDate: '', closedDate: '', status: 'OPEN' },
-      { id: 'bd_k3_04', eqId: 'pl_ttr08', severity: 'BERAT', bdDate: '2026-05-12', desc: 'Kerusakan berat transmisi & sasis', mitigation: '', action: 'Proses administrasi usulan penghapusan aset', progress: 'Menunggu persetujuan penghapusan (K3)', estDate: '', closedDate: '', status: 'OPEN' },
-      { id: 'bd_k3_05', eqId: 'int_rs46', severity: 'BERAT', bdDate: '2026-03-01', desc: 'Breakdown EOL (End of life)', mitigation: '', action: 'Proses administrasi usulan penghapusan aset', progress: 'Menunggu persetujuan penghapusan (K3)', estDate: '', closedDate: '', status: 'OPEN' },
-      // Riwayat selesai (CLOSED) untuk evaluasi kerusakan berulang
-      { id: 'bd_hist_01', eqId: 'tb_glc02', severity: 'SEDANG', bdDate: '2026-06-10', desc: 'Sensor limit switch hoist error saat operasi bongkar', mitigation: '', action: 'Penggantian sensor limit switch & kalibrasi', progress: 'Selesai uji beban & normal kembali', estDate: '2026-06-12', closedDate: '2026-06-12', status: 'CLOSED' },
-      { id: 'bd_hist_02', eqId: 'z1_qcc03', severity: 'BERAT', bdDate: '2026-03-14', desc: 'Overheat sistem pendingin radiator genset utama', mitigation: '', action: 'Flushing radiator & penggantian water pump', progress: 'Selesai perbaikan & beroperasi normal', estDate: '2026-03-19', closedDate: '2026-03-18', status: 'CLOSED' },
-      { id: 'bd_hist_03', eqId: 'z1_hdt04', severity: 'RINGAN', bdDate: '2026-05-02', desc: 'Selang hidrolik steering rembes', mitigation: '', action: 'Penggantian hose hidrolik tekanan tinggi', progress: 'Selesai & normal', estDate: '2026-05-03', closedDate: '2026-05-03', status: 'CLOSED' },
-      { id: 'bd_hist_04', eqId: 'pj_rtg03', severity: 'SEDANG', bdDate: '2026-08-04', desc: 'Brake trolley selip saat cuaca hujan', mitigation: '', action: 'Penyetelan kampas rem trolley', progress: 'Selesai test fungsi', estDate: '2026-08-06', closedDate: '2026-08-06', status: 'CLOSED' }
-    ];
+    // Data dimuat dari Supabase (lihat loadAllData)
+    let AREAS = [];
+    let masterEquipment = [];
+    let breakdownTickets = [];
 
     // State UI
     let currentRole = 'PUSAT';
@@ -3224,11 +3085,26 @@
       return orderedAreas().map(a => `<option value="${a.code}">${escapeHTML(a.name)}</option>`).join('');
     }
 
-    function populateStaticDropdowns() {
-      const allArea = `<option value="ALL">Semua Area</option>`;
-      ['filterBdArea', 'filterHistArea', 'filterMasterArea'].forEach(id => { $(id).innerHTML = allArea + areaOptgroups(); });
-      ['inputAreaSelector', 'masterAreaInput'].forEach(id => { $(id).innerHTML = areaOptgroups(); });
+    let areaSignature = '';
 
+    /** Bangun ulang dropdown area hanya jika daftar area berubah; nilai terpilih dipertahankan. */
+    function populateAreaSelects() {
+      const sig = AREAS.map(a => a.code + ':' + a.name).join('|');
+      if (sig === areaSignature) return;
+      areaSignature = sig;
+      const allArea = `<option value="ALL">Semua Area</option>`;
+      const fill = (id, html) => {
+        const el = $(id), prev = el.value;
+        el.innerHTML = html;
+        if (prev && [...el.options].some(o => o.value === prev)) el.value = prev;
+      };
+      ['filterBdArea', 'filterHistArea', 'filterMasterArea'].forEach(id => fill(id, allArea + areaOptgroups()));
+      ['inputAreaSelector', 'masterAreaInput'].forEach(id => fill(id, areaOptgroups()));
+      fill('loginRole', `<option value="PUSAT">Pusat</option>` + areaOptgroups());
+    }
+
+    function populateStaticDropdowns() {
+      populateAreaSelects();
       const catOpts = CATEGORIES.map(c => `<option value="${c.code}">${c.label}</option>`).join('');
       $('filterMasterCategory').innerHTML = `<option value="ALL">Semua Kategori</option>` + catOpts;
       $('masterCategoryInput').innerHTML = catOpts;
@@ -3315,60 +3191,194 @@
       }
     }
 
-    function init() {
+    async function init() {
       $('headerDate').textContent = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-      populateStaticDropdowns();
-      $('loginRole').innerHTML = `<option value="PUSAT">Pusat</option>` + areaOptgroups();
       bindModalDismiss();
       ['mousemove', 'keydown', 'click', 'touchstart', 'scroll'].forEach(ev =>
         document.addEventListener(ev, resetIdleTimer, { passive: true }));
       showLoginGate();
+      setGateStatus('loading');
+
+      try {
+        await loadAllData();
+        populateStaticDropdowns();
+        setGateStatus('ready');
+        onLoginRoleChange();
+
+        // Pulihkan sesi bila halaman di-refresh (sesi tetap dicek ke server)
+        const saved = readSession();
+        if (saved && saved.token) {
+          const who = await rpc('whoami', { p_token: saved.token }).catch(() => null);
+          if (who && who === saved.code) await startSession(saved.token, who, true);
+          else clearSession();
+        }
+      } catch (err) {
+        console.error(err);
+        setGateStatus('error', ERROR_TEXT[err.code] || err.message);
+      }
+      setInterval(autoRefresh, REFRESH_SECONDS * 1000);
     }
 
     /* =========================================================================
-     * 3B. LOGIN PIN, KUNCI PERCOBAAN, AUTO-LOGOUT & MANAJEMEN PIN
-     *     PIN tersimpan tersamar & hanya ditampilkan di menu Admin Pusat.
-     *     Untuk produksi, simpan & verifikasi PIN WAJIB di server.
+     * 3A. DATA LAYER — SUPABASE (REST untuk baca, RPC untuk tulis)
      * ========================================================================= */
-    const PIN_SALT = 'IPCTPK';
-    const MAX_PIN_ATTEMPTS = 3;
-    const LOCK_SECONDS = 60;
-    const IDLE_MINUTES = 30;
+    const SESSION_KEY = 'der_session';
+    const REFRESH_SECONDS = 60;
+    let sessionToken = null;
+    let isBusy = false;
 
-    const pinStore = {
-      PUSAT: { enc: 'e2RzYmF6', updatedAt: '2026-12-01' },
-      TP1_Z1: { enc: 'fWhyYw==', updatedAt: '2026-12-01' },
-      TP1_Z2: { enc: 'fGJ6Zw==', updatedAt: '2026-12-01' },
-      TP1_Z3: { enc: 'f2B7ZQ==', updatedAt: '2026-12-01' },
-      TP2_DOM: { enc: 'fmN3Zg==', updatedAt: '2026-12-01' },
-      TP2_INT: { enc: 'cWF2Yg==', updatedAt: '2026-12-01' },
-      ATS: { enc: 'cGBxYA==', updatedAt: '2026-12-01' },
-      TELUK_BAYUR: { enc: 'emdybA==', updatedAt: '2026-12-01' },
-      PANJANG: { enc: 'e2l1YA==', updatedAt: '2026-12-01' },
-      PONTIANAK: { enc: 'eGV7Yw==', updatedAt: '2026-12-01' },
-      PALEMBANG: { enc: 'f2RwZA==', updatedAt: '2026-12-01' },
-      JAMBI: { enc: 'fGB0bQ==', updatedAt: '2026-12-01' }
+    class ApiError extends Error {
+      constructor(code, message) { super(message || code); this.code = code; }
+    }
+
+    const ERROR_TEXT = {
+      NETWORK: 'Tidak dapat terhubung ke server. Periksa koneksi internet lalu coba lagi.',
+      FORBIDDEN: 'Akses ditolak: Anda tidak berhak mengubah data ini.',
+      SESSION_EXPIRED: 'Sesi berakhir. Silakan masuk kembali.',
+      MITIGATION_REQUIRED: 'Mitigasi / backup wajib diisi untuk unit Kuning.',
+      PIN_FORMAT: 'PIN harus 4–6 angka.',
+      PIN_WEAK: 'PIN terlalu mudah ditebak (angka sama / berurutan).',
+      PIN_DUPLICATE: 'PIN tidak boleh sama dengan PIN akun lain.',
+      TICKET_NOT_FOUND: 'Tiket tidak ditemukan (mungkin sudah dihapus).'
     };
-    const loginGuard = {};   // { kode: { fails, lockUntil } }
+
+    async function sbFetch(path, options = {}) {
+      let res;
+      try {
+        res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+          ...options,
+          headers: {
+            apikey: SUPABASE_ANON_KEY,
+            Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+            'Content-Type': 'application/json',
+            ...(options.headers || {})
+          }
+        });
+      } catch (e) {
+        throw new ApiError('NETWORK', ERROR_TEXT.NETWORK);
+      }
+      const text = await res.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
+      if (!res.ok) {
+        const msg = (data && (data.message || data.hint || data.details)) || `HTTP ${res.status}`;
+        const code = (String(msg).match(/^[A-Z][A-Z_]+$/) || [String(msg)])[0];
+        throw new ApiError(code, msg);
+      }
+      return data;
+    }
+
+    const sbSelect = (table, query = '') => sbFetch(`${table}?select=*${query}`);
+    const rpc = (fn, args = {}) => sbFetch(`rpc/${fn}`, { method: 'POST', body: JSON.stringify(args) });
+    const authRpc = (fn, args = {}) => rpc(fn, { p_token: sessionToken, ...args });
+
+    function wibTime(ts) {
+      return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ts));
+    }
+
+    async function loadAllData() {
+      const [areas, eqs, tickets, subs] = await Promise.all([
+        sbSelect('areas', '&order=sort_order.asc'),
+        sbSelect('equipment', '&order=area_code.asc,category.asc,code.asc'),
+        sbSelect('tickets', '&order=created_at.desc'),
+        sbSelect('daily_submissions', `&report_date=eq.${getTodayISO()}`)
+      ]);
+      const subMap = Object.fromEntries(subs.map(x => [x.area_code, wibTime(x.submitted_at)]));
+      AREAS = areas.map(a => ({ code: a.code, name: a.name, group: a.grp, pic: a.pic, submittedAt: subMap[a.code] || null }));
+      masterEquipment = eqs.map(e => ({
+        id: e.id, area: e.area_code, code: e.code, category: e.category, isK3: e.is_k3,
+        readiness: e.readiness, note: e.note || '', mitigation: e.mitigation || ''
+      }));
+      breakdownTickets = tickets.map(t => ({
+        id: t.id, eqId: t.eq_id, severity: t.severity, bdDate: t.bd_date || '', estDate: t.est_date || '',
+        closedDate: t.closed_date || '', desc: t.descr || '', mitigation: t.mitigation || '',
+        action: t.action || '', progress: t.progress || '', status: t.status
+      }));
+    }
+
+    async function refreshData() {
+      await loadAllData();
+      populateAreaSelects();
+      if (!isLoggedIn) return;
+      if (isCentralAdmin() && currentTab === 'master') {
+        try { await loadPinList(); } catch (e) { handleApiError(e); }
+      }
+      renderAll();
+    }
+
+    /** Muat ulang berkala agar Pusat melihat input PIC terbaru (tidak saat ada modal terbuka). */
+    async function autoRefresh() {
+      if (!isLoggedIn || isBusy || document.hidden || document.querySelector('.modal.open')) return;
+      try { await refreshData(); } catch (e) { console.warn('Auto refresh gagal:', e); }
+    }
+
+    function handleApiError(err) {
+      console.error(err);
+      if (err.code === 'SESSION_EXPIRED') { logout(ERROR_TEXT.SESSION_EXPIRED, true); return; }
+      if (/duplicate key|unique/i.test(err.message)) { showToast('Kode unit sudah terdaftar di area tersebut.', 'error'); return; }
+      showToast(ERROR_TEXT[err.code] || `Gagal: ${err.message}`, 'error');
+    }
+
+    /** Jalankan aksi simpan ke server: cegah klik ganda, lalu muat ulang data. */
+    async function mutate(action, successMsg) {
+      if (isBusy) return false;
+      isBusy = true;
+      document.body.classList.add('is-busy');
+      try {
+        await action();
+        await refreshData();
+        if (successMsg) showToast(typeof successMsg === 'function' ? successMsg() : successMsg);
+        return true;
+      } catch (err) {
+        handleApiError(err);
+        try { await refreshData(); } catch (e) { /* abaikan */ }
+        return false;
+      } finally {
+        isBusy = false;
+        document.body.classList.remove('is-busy');
+      }
+    }
+
+    function ticketPayload(t, eqId) {
+      return {
+        id: t.id || '', eq_id: eqId, severity: t.severity,
+        bd_date: t.bdDate || null, est_date: t.estDate || null, closed_date: t.closedDate || null,
+        descr: t.desc || '', mitigation: t.mitigation || '', action: t.action || '', progress: t.progress || '',
+        status: t.status
+      };
+    }
+
+    /* =========================================================================
+     * 3B. LOGIN PIN (diverifikasi di server), AUTO-LOGOUT & MANAJEMEN PIN
+     * ========================================================================= */
+    const IDLE_MINUTES = 30;
+    const lockUntilLocal = {};   // hitung mundur kunci dari jawaban server
     let lockTicker = null;
     let idleTimer = null;
-
-    /** PIN disimpan tersamar (bukan teks polos) agar tidak terbaca sekilas di source. */
-    const pinKey = code => `${PIN_SALT}|${code}`;
-    function encodePin(code, pin) {
-      const key = pinKey(code);
-      return btoa([...pin].map((ch, i) => String.fromCharCode(ch.charCodeAt(0) ^ key.charCodeAt(i % key.length))).join(''));
-    }
-    function decodePin(code) {
-      const rec = pinStore[code];
-      if (!rec) return '';
-      const key = pinKey(code);
-      return [...atob(rec.enc)].map((ch, i) => String.fromCharCode(ch.charCodeAt(0) ^ key.charCodeAt(i % key.length))).join('');
-    }
+    let pinList = [];
+    let pinListLoaded = false;
     const revealedPins = new Set();
+
     const accountName = code => (code === 'PUSAT' ? 'Admin Pusat' : getAreaName(code));
-    const guardOf = code => (loginGuard[code] = loginGuard[code] || { fails: 0, lockUntil: 0 });
-    const lockRemaining = code => Math.max(0, Math.ceil((guardOf(code).lockUntil - Date.now()) / 1000));
+
+    function storeSession(token, code) { try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ token, code })); } catch (e) { /* abaikan */ } }
+    function clearSession() { try { sessionStorage.removeItem(SESSION_KEY); } catch (e) { /* abaikan */ } }
+    function readSession() { try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { return null; } }
+
+    function setGateStatus(state, msg = '') {
+      const el = $('loginStatus');
+      const busy = state === 'loading';
+      $('loginBtn').disabled = state !== 'ready';
+      $('loginRole').disabled = state !== 'ready';
+      $('loginPin').disabled = state !== 'ready';
+      el.classList.toggle('hidden', state === 'ready');
+      el.className = `${state === 'ready' ? 'hidden' : 'flex'} items-center justify-center gap-2 text-[11px] font-medium rounded-lg px-3 py-2 ${state === 'error' ? 'bg-rose-50 text-rose-700' : 'bg-slate-50 text-slate-500'}`;
+      el.innerHTML = busy
+        ? '<i class="fa-solid fa-spinner fa-spin"></i>Menghubungkan ke server…'
+        : state === 'error'
+          ? `<i class="fa-solid fa-triangle-exclamation"></i><span>${escapeHTML(msg)}</span><button type="button" onclick="location.reload()" class="underline font-semibold cursor-pointer">Coba lagi</button>`
+          : '';
+    }
 
     function togglePinVisibility(inputId, iconId) {
       const el = $(inputId);
@@ -3385,6 +3395,9 @@
 
     function showLoginGate() {
       isLoggedIn = false;
+      sessionToken = null;
+      pinList = [];
+      pinListLoaded = false;
       revealedPins.clear();
       clearTimeout(idleTimer);
       Object.keys(MODAL_CLOSERS).forEach(id => closeModal(id));
@@ -3402,24 +3415,23 @@
       $('loginGate').classList.remove('flex');
     }
 
-    /** Menampilkan hitung mundur jika akun yang dipilih sedang terkunci. */
     function onLoginRoleChange() {
       clearInterval(lockTicker);
       $('loginPin').value = '';
       $('loginError').classList.add('hidden');
       const code = $('loginRole').value;
+      if (!code) return;
 
       const tick = () => {
-        const remain = lockRemaining(code);
+        const remain = Math.max(0, Math.ceil(((lockUntilLocal[code] || 0) - Date.now()) / 1000));
         $('loginPin').disabled = remain > 0;
         $('loginBtn').disabled = remain > 0;
         if (remain > 0) {
           showLoginError(`Terlalu banyak PIN salah. Coba lagi dalam ${remain} detik.`);
         } else {
           clearInterval(lockTicker);
-          if (guardOf(code).lockUntil) {
-            guardOf(code).lockUntil = 0;
-            guardOf(code).fails = 0;
+          if (lockUntilLocal[code]) {
+            delete lockUntilLocal[code];
             $('loginError').classList.add('hidden');
             $('loginPin').focus();
           }
@@ -3429,44 +3441,50 @@
       if (tick()) lockTicker = setInterval(tick, 1000);
     }
 
-    function submitLogin(e) {
+    async function submitLogin(e) {
       e.preventDefault();
       const code = $('loginRole').value;
       const pin = $('loginPin').value.trim();
-      const guard = guardOf(code);
-      if (lockRemaining(code) > 0) return;
-
       if (!/^\d{4,6}$/.test(pin)) { showLoginError('PIN harus 4–6 angka.'); return; }
 
-      if (!pinStore[code] || decodePin(code) !== pin) {
-        guard.fails++;
+      const btn = $('loginBtn');
+      const label = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>Memeriksa…';
+      try {
+        const res = await rpc('login', { p_account: code, p_pin: pin });
+        if (res && res.ok) { await startSession(res.token, code); return; }
+
         $('loginPin').value = '';
         $('loginForm').animate(
           [{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }],
           { duration: 250 });
-        if (guard.fails >= MAX_PIN_ATTEMPTS) {
-          guard.lockUntil = Date.now() + LOCK_SECONDS * 1000;
+        if (res && res.error === 'LOCKED') {
+          lockUntilLocal[code] = Date.now() + (res.seconds || 60) * 1000;
           onLoginRoleChange();
         } else {
-          showLoginError(`PIN salah. Sisa ${MAX_PIN_ATTEMPTS - guard.fails} percobaan.`);
+          showLoginError(`PIN salah. Sisa ${res ? res.remaining : '-'} percobaan.`);
         }
-        return;
+      } catch (err) {
+        showLoginError(ERROR_TEXT[err.code] || err.message);
+      } finally {
+        btn.innerHTML = label;
+        if (!(lockUntilLocal[code] > Date.now())) btn.disabled = false;
       }
-
-      guard.fails = 0;
-      guard.lockUntil = 0;
-      loginAs(code);
     }
 
-    function loginAs(code) {
+    async function startSession(token, code, restored = false) {
+      sessionToken = token;
       currentRole = code;
       isLoggedIn = true;
+      storeSession(token, code);
+      try { await loadAllData(); } catch (e) { console.warn(e); }
       hideLoginGate();
 
       if (isCentralAdmin()) {
         ['filterBdArea', 'filterHistArea', 'filterMasterArea'].forEach(id => { $(id).value = 'ALL'; });
         $('filterGroup').innerHTML = '';
-        $('inputAreaSelector').value = 'TP1_Z1';
+        $('inputAreaSelector').value = orderedAreas()[0]?.code || '';
       }
 
       $('currentUserName').textContent = accountName(code);
@@ -3476,17 +3494,21 @@
         : '<i class="fa-solid fa-user text-slate-300"></i>';
       $('currentUserAvatar').title = accountName(code);
 
-      showToast(`Selamat datang, ${accountName(code)}.`, 'info');
+      if (!restored) showToast(`Selamat datang, ${accountName(code)}.`, 'info');
       resetIdleTimer();
       switchTab('dashboard');
     }
 
-    function logout(reason) {
+    function logout(reason, skipServer = false) {
       if (!isLoggedIn) return;
+      const token = sessionToken;
+      const code = currentRole;
+      clearSession();
       showLoginGate();
-      $('loginRole').value = currentRole || 'PUSAT';
+      $('loginRole').value = code || 'PUSAT';
       onLoginRoleChange();
-      if (reason) showLoginError(reason);
+      if (typeof reason === 'string' && reason) showLoginError(reason);
+      if (token && !skipServer) rpc('logout', { p_token: token }).catch(() => {});
     }
 
     function resetIdleTimer() {
@@ -3495,45 +3517,60 @@
       idleTimer = setTimeout(() => logout(`Sesi berakhir karena tidak ada aktivitas selama ${IDLE_MINUTES} menit. Silakan masuk kembali.`), IDLE_MINUTES * 60000);
     }
 
-    /* ---------- Manajemen PIN (Admin Pusat) ---------- */
+    /* ---------- Manajemen PIN (Admin Pusat, data langsung dari server) ---------- */
+    async function loadPinList() {
+      if (!isCentralAdmin()) { pinList = []; return; }
+      pinList = (await authRpc('admin_list_pins')) || [];
+      pinListLoaded = true;
+    }
+
+    const pinOf = code => (pinList.find(p => p.account_code === code) || {}).pin || '';
+
     function renderPinManager() {
       const card = $('pinManagerCard');
       card.classList.toggle('hidden', !isCentralAdmin());
       if (!isCentralAdmin()) return;
+
+      if (!pinListLoaded) {
+        $('pinTableBody').innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Memuat data PIN…</td></tr>`;
+        $('pinRevealAllBtn').innerHTML = '';
+        loadPinList().then(renderPinManager).catch(handleApiError);
+        return;
+      }
 
       const accounts = ['PUSAT', ...orderedAreas().map(a => a.code)];
       const allShown = accounts.every(c => revealedPins.has(c));
       $('pinRevealAllBtn').innerHTML = allShown
         ? '<i class="fa-regular fa-eye-slash"></i>Sembunyikan semua'
         : '<i class="fa-regular fa-eye"></i>Tampilkan semua';
+
       $('pinTableBody').innerHTML = accounts.map(code => {
-        const rec = pinStore[code];
-        const g = guardOf(code);
-        const remain = lockRemaining(code);
+        const rec = pinList.find(p => p.account_code === code);
         const shown = revealedPins.has(code);
+        const remain = rec && rec.lock_until ? Math.max(0, Math.ceil((Date.parse(rec.lock_until) - Date.now()) / 1000)) : 0;
+        const fails = rec ? rec.fails : 0;
         const security = remain > 0
           ? `<span class="chip bg-rose-50 text-rose-700"><i class="fa-solid fa-lock"></i>Terkunci ${remain}s</span>`
-          : g.fails
-            ? `<span class="chip bg-amber-50 text-amber-800">${g.fails}x PIN salah</span>`
+          : fails
+            ? `<span class="chip bg-amber-50 text-amber-800">${fails}x PIN salah</span>`
             : `<span class="text-slate-400">Normal</span>`;
+        const pin = rec ? rec.pin : '';
         return `<tr>
-          <td>
-            <div class="font-medium text-slate-900">${code === 'PUSAT' ? '<i class="fa-solid fa-crown text-amber-500 mr-1"></i>' : ''}${escapeHTML(accountName(code))}</div>
-          </td>
+          <td><div class="font-medium text-slate-900">${code === 'PUSAT' ? '<i class="fa-solid fa-crown text-amber-500 mr-1"></i>' : ''}${escapeHTML(accountName(code))}</div></td>
           <td class="whitespace-nowrap">
             ${rec ? `<div class="flex items-center gap-1">
-              <span class="inline-block min-w-[78px] font-mono text-[13px] font-semibold tracking-[0.25em] ${shown ? 'text-slate-900' : 'text-slate-300'}">${shown ? escapeHTML(decodePin(code)) : '•'.repeat(decodePin(code).length)}</span>
+              <span class="inline-block min-w-[78px] font-mono text-[13px] font-semibold tracking-[0.25em] ${shown ? 'text-slate-900' : 'text-slate-300'}">${shown ? escapeHTML(pin) : '•'.repeat(pin.length)}</span>
               <button type="button" onclick="toggleRevealPin('${code}')" class="btn btn-ghost btn-sm !px-1.5" title="${shown ? 'Sembunyikan' : 'Tampilkan'} PIN"><i class="fa-regular ${shown ? 'fa-eye-slash' : 'fa-eye'}"></i></button>
-              <button type="button" onclick="copyText(decodePin('${code}'), 'PIN ${escapeHTML(accountName(code))} disalin')" class="btn btn-ghost btn-sm !px-1.5" title="Salin PIN"><i class="fa-regular fa-copy"></i></button>
+              <button type="button" onclick="copyText(pinOf('${code}'), 'PIN ${escapeHTML(accountName(code))} disalin')" class="btn btn-ghost btn-sm !px-1.5" title="Salin PIN"><i class="fa-regular fa-copy"></i></button>
             </div>` : '<span class="text-slate-300">—</span>'}
           </td>
           <td>${rec ? '<span class="chip bg-emerald-50 text-emerald-700"><i class="fa-solid fa-check"></i>Aktif</span>' : '<span class="chip bg-rose-50 text-rose-700">Belum diatur</span>'}</td>
-          <td class="text-slate-500 whitespace-nowrap">${rec ? escapeHTML(formatDate(rec.updatedAt)) : '-'}</td>
+          <td class="text-slate-500 whitespace-nowrap">${rec ? escapeHTML(formatDate(String(rec.updated_at).slice(0, 10))) : '-'}</td>
           <td>${security}</td>
           <td class="text-center whitespace-nowrap">
             <div class="flex items-center justify-center gap-1">
               <button type="button" onclick="openPinModal('${code}')" class="btn btn-soft btn-sm"><i class="fa-solid fa-key"></i>Atur PIN</button>
-              ${g.fails || remain ? `<button type="button" onclick="unlockAccount('${code}')" class="btn btn-ghost btn-sm" title="Reset hitungan PIN salah"><i class="fa-solid fa-unlock"></i></button>` : ''}
+              ${fails || remain ? `<button type="button" onclick="unlockAccount('${code}')" class="btn btn-ghost btn-sm" title="Buka kunci / reset hitungan PIN salah"><i class="fa-solid fa-unlock"></i></button>` : ''}
             </div>
           </td>
         </tr>`;
@@ -3554,11 +3591,10 @@
       renderPinManager();
     }
 
-    function unlockAccount(code) {
+    async function unlockAccount(code) {
       if (!isCentralAdmin()) return;
-      loginGuard[code] = { fails: 0, lockUntil: 0 };
-      showToast(`Kunci akun ${accountName(code)} dibuka.`);
-      renderPinManager();
+      await mutate(async () => { await authRpc('admin_unlock', { p_account: code }); await loadPinList(); },
+        `Kunci akun ${accountName(code)} dibuka.`);
     }
 
     function openPinModal(code) {
@@ -3579,13 +3615,20 @@
       closeModal('pinModal');
     }
 
+    /** Tolak PIN yang mudah ditebak: angka sama semua atau berurutan. */
+    function isWeakPin(pin) {
+      if (/^(\d)\1+$/.test(pin)) return true;
+      return '01234567890'.includes(pin) || '09876543210'.includes(pin);
+    }
+
     function generatePin() {
+      const code = $('pinModalCode').value;
       const buf = new Uint32Array(1);
       let pin;
       do {
         crypto.getRandomValues(buf);
         pin = String(buf[0] % 1000000).padStart(6, '0');
-      } while (isWeakPin(pin));
+      } while (isWeakPin(pin) || pinList.some(p => p.account_code !== code && p.pin === pin));
       $('pinNew').value = pin;
       $('pinConfirm').value = pin;
       $('pinRevealValue').textContent = pin;
@@ -3593,31 +3636,27 @@
       $('pinReveal').classList.add('flex');
     }
 
-    /** Tolak PIN yang mudah ditebak: angka sama semua atau berurutan. */
-    function isWeakPin(pin) {
-      if (/^(\d)\1+$/.test(pin)) return true;
-      const asc = '01234567890', desc = '09876543210';
-      return asc.includes(pin) || desc.includes(pin);
-    }
-
-    function savePinModal(e) {
+    async function savePinModal(e) {
       e.preventDefault();
       if (!isCentralAdmin()) return;
       const code = $('pinModalCode').value;
       const pin = $('pinNew').value.trim();
 
-      if (!/^\d{4,6}$/.test(pin)) { showToast('PIN harus 4–6 angka.', 'error'); return; }
+      if (!/^\d{4,6}$/.test(pin)) { showToast(ERROR_TEXT.PIN_FORMAT, 'error'); return; }
       if (pin !== $('pinConfirm').value.trim()) { showToast('Konfirmasi PIN tidak sama.', 'error'); return; }
-      if (isWeakPin(pin)) { showToast('PIN terlalu mudah ditebak (angka sama / berurutan).', 'error'); return; }
-      const dup = Object.keys(pinStore).find(k => k !== code && decodePin(k) === pin);
-      if (dup) { showToast(`PIN tidak boleh sama dengan PIN ${accountName(dup)}.`, 'error'); return; }
+      if (isWeakPin(pin)) { showToast(ERROR_TEXT.PIN_WEAK, 'error'); return; }
+      const dup = pinList.find(p => p.account_code !== code && p.pin === pin);
+      if (dup) { showToast(`PIN tidak boleh sama dengan PIN ${accountName(dup.account_code)}.`, 'error'); return; }
 
-      pinStore[code] = { enc: encodePin(code, pin), updatedAt: getTodayISO() };
-      revealedPins.add(code);
-      loginGuard[code] = { fails: 0, lockUntil: 0 };
-      closePinModal();
-      showToast(`PIN ${accountName(code)} diperbarui. Sampaikan ke PIC secara pribadi.`);
-      renderPinManager();
+      const ok = await mutate(async () => {
+        await authRpc('admin_set_pin', { p_account: code, p_pin: pin });
+        await loadPinList();
+      }, `PIN ${accountName(code)} diperbarui. Sampaikan ke PIC secara pribadi.`);
+      if (ok) {
+        revealedPins.add(code);
+        closePinModal();
+        renderPinManager();
+      }
     }
 
     function copyText(text, okMsg = 'Disalin') {
@@ -4029,25 +4068,15 @@
     }
 
     /** Hijau → langsung tutup tiket. Kuning/Merah → buka modal; status baru disimpan setelah klik Simpan. */
-    function updateUnitStatus(eqId, newStatus) {
+    /** Hijau → simpan langsung ke server. Kuning/Merah → buka modal tiket. */
+    async function updateUnitStatus(eqId, newStatus) {
       const unit = getUnit(eqId);
       if (!unit || !canEditArea(unit.area)) return;
-
       if (newStatus !== 'READY') { openTicketModal(eqId, newStatus); return; }
       if (unit.readiness === 'READY') return;
-
-      const today = getTodayISO();
-      unit.readiness = 'READY';
-      unit.note = '';
-      unit.mitigation = '';
-      breakdownTickets.forEach(t => {
-        if (t.eqId === eqId && !isTicketClosed(t)) {
-          t.status = 'CLOSED';
-          t.closedDate = t.closedDate || today;
-        }
-      });
-      showToast(`${unit.code} menjadi READY NORMAL (Hijau). Tiket terkait otomatis CLOSED (${formatDate(today)}).`);
-      renderAll();
+      await mutate(
+        () => authRpc('set_unit_status', { p_eq_id: eqId, p_readiness: 'READY', p_note: '', p_mitigation: '' }),
+        `${unit.code} menjadi READY NORMAL (Hijau). Tiket terkait otomatis CLOSED.`);
     }
 
     function carryOverYesterday() {
@@ -4057,7 +4086,7 @@
       showToast(`Status terakhir ${getAreaName(area)} disalin untuk hari ini.`, 'info');
     }
 
-    function submitAreaReport() {
+    async function submitAreaReport() {
       const area = AREAS.find(a => a.code === $('inputAreaSelector').value);
       if (!area || !canEditArea(area.code)) return;
 
@@ -4067,11 +4096,13 @@
         return;
       }
 
-      const now = new Date();
-      area.submittedAt = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      const late = area.submittedAt > SUBMIT_TARGET;
-      showToast(`Laporan ${area.name} terkirim ke Pusat pukul ${area.submittedAt.replace(':', '.')} WIB${late ? ' (melewati target 07.30)' : ''}.`, late ? 'info' : 'success');
-      renderAll();
+      let at = null;
+      const ok = await mutate(async () => { at = await authRpc('submit_report', { p_area: area.code }); });
+      if (ok && at) {
+        const t = wibTime(at);
+        const late = t > SUBMIT_TARGET;
+        showToast(`Laporan ${area.name} terkirim ke Pusat pukul ${t.replace(':', '.')} WIB${late ? ' (melewati target 07.30)' : ''}.`, late ? 'info' : 'success');
+      }
     }
 
     function generateWAText(areaCode) {
@@ -4220,23 +4251,17 @@
       }).join('');
     }
 
-    function closeBreakdownTicket(ticketId) {
+    async function closeBreakdownTicket(ticketId) {
       const ticket = breakdownTickets.find(t => t.id === ticketId);
       const unit = ticket && getUnit(ticket.eqId);
       if (!unit || !canEditArea(unit.area)) return;
 
       const today = getTodayISO();
-      ticket.status = 'CLOSED';
-      ticket.closedDate = today;
-
       const otherActive = breakdownTickets.some(t => t.eqId === unit.id && t.id !== ticketId && !isTicketClosed(t));
-      if (!otherActive) {
-        unit.readiness = 'READY';
-        unit.note = '';
-        unit.mitigation = '';
-      }
-      showToast(`Tiket ${unit.code} CLOSED (${formatDate(today)})${otherActive ? '' : ' — unit kembali HIJAU (Ready Normal)'}.`);
-      renderAll();
+      await mutate(async () => {
+        await authRpc('save_ticket', { p_ticket: ticketPayload({ ...ticket, status: 'CLOSED', closedDate: today }, unit.id) });
+        if (!otherActive) await authRpc('set_unit_status', { p_eq_id: unit.id, p_readiness: 'READY', p_note: '', p_mitigation: '' });
+      }, `Tiket ${unit.code} CLOSED (${formatDate(today)})${otherActive ? '' : ' — unit kembali HIJAU (Ready Normal)'}.`);
     }
 
     /* ---------- Sinkronisasi field modal ---------- */
@@ -4327,7 +4352,7 @@
 
     function closeTicketModal() { closeModal('ticketModal'); }
 
-    function saveTicketModal(e) {
+    async function saveTicketModal(e) {
       e.preventDefault();
       const eqId = $('modalEqId').value;
       const ticketId = $('modalTicketId').value;
@@ -4370,26 +4395,22 @@
       }
 
       const existing = ticketId ? breakdownTickets.find(t => t.id === ticketId) : getActiveTicket(eqId);
-      const payload = { severity, bdDate, estDate, closedDate, desc, mitigation, action, progress, status: ticketStatus };
-      if (existing) Object.assign(existing, payload);
-      else breakdownTickets.unshift({ id: 'bd_' + Date.now(), eqId, ...payload });
+      const payload = { id: existing ? existing.id : '', severity, bdDate, estDate, closedDate, desc, mitigation, action, progress, status: ticketStatus };
+      const other = breakdownTickets.find(t => t.eqId === eqId && !isTicketClosed(t) && (!existing || t.id !== existing.id));
 
-      if (readiness === 'READY') {
-        const other = getActiveTicket(eqId);
-        unit.readiness = other ? 'NOT_READY' : 'READY';
-        unit.note = other ? other.desc : '';
-        unit.mitigation = other ? (other.mitigation || '') : '';
-      } else {
-        unit.readiness = readiness;
-        unit.note = desc;
-        unit.mitigation = mitigation;
-      }
-
-      closeTicketModal();
-      showToast(readiness === 'READY'
+      const ok = await mutate(async () => {
+        await authRpc('save_ticket', { p_ticket: ticketPayload(payload, eqId) });
+        if (readiness === 'READY') {
+          await authRpc('set_unit_status', other
+            ? { p_eq_id: eqId, p_readiness: 'NOT_READY', p_note: other.desc, p_mitigation: other.mitigation || '' }
+            : { p_eq_id: eqId, p_readiness: 'READY', p_note: '', p_mitigation: '' });
+        } else {
+          await authRpc('set_unit_status', { p_eq_id: eqId, p_readiness: readiness, p_note: desc, p_mitigation: mitigation });
+        }
+      }, readiness === 'READY'
         ? `${unit.code} selesai diperbaiki (${formatDate(closedDate)}) — status HIJAU (Ready Normal).`
         : `Tiket ${unit.code} disimpan (${readiness === 'NOT_READY' ? 'Merah / Breakdown' : 'Kuning / Ready Dgn Catatan'}).`);
-      renderAll();
+      if (ok) closeTicketModal();
     }
 
     /* =========================================================================
@@ -4626,7 +4647,7 @@
 
     function closeMasterModal() { closeModal('masterModal'); }
 
-    function saveMasterModal(e) {
+    async function saveMasterModal(e) {
       e.preventDefault();
       if (!isCentralAdmin()) { showToast('Akses ditolak! Hanya Admin Pusat yang dapat menyimpan Master Alat.', 'error'); return; }
 
@@ -4642,29 +4663,10 @@
         return;
       }
 
-      if (editId) {
-        const unit = getUnit(editId);
-        if (!unit) return;
-        Object.assign(unit, { area, code, category, isK3 });
-        // Unit Info K3 selalu terhitung Breakdown
-        if (isK3 && unit.readiness !== 'NOT_READY') {
-          unit.readiness = 'NOT_READY';
-          unit.note = unit.note || 'Kerusakan berat (Info: Usulan K3)';
-          unit.mitigation = '';
-        }
-        showToast(`Data master ${code} (${getAreaName(area)}) diperbarui.`);
-      } else {
-        masterEquipment.push({
-          id: `eq_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
-          area, code, category, isK3,
-          readiness: isK3 ? 'NOT_READY' : 'READY',
-          note: isK3 ? 'Kerusakan berat (Info: Usulan K3)' : '',
-          mitigation: ''
-        });
-        showToast(`Unit baru ${code} ditambahkan ke ${getAreaName(area)}.`);
-      }
-      closeMasterModal();
-      renderAll();
+      const ok = await mutate(
+        () => authRpc('admin_save_equipment', { p_eq: { id: editId || '', area_code: area, code, category, is_k3: isK3 } }),
+        editId ? `Data master ${code} (${getAreaName(area)}) diperbarui.` : `Unit baru ${code} ditambahkan ke ${getAreaName(area)}.`);
+      if (ok) closeMasterModal();
     }
 
     function openDeleteModal(eqId) {
@@ -4681,15 +4683,13 @@
       closeModal('deleteMasterModal');
     }
 
-    function confirmDeleteMasterUnit() {
+    async function confirmDeleteMasterUnit() {
       if (!isCentralAdmin() || !pendingDeleteId) return;
-      const unit = getUnit(pendingDeleteId);
+      const id = pendingDeleteId;
+      const unit = getUnit(id);
       const label = unit ? `${unit.code} (${getAreaName(unit.area)})` : 'Unit';
-      masterEquipment = masterEquipment.filter(u => u.id !== pendingDeleteId);
-      breakdownTickets = breakdownTickets.filter(t => t.eqId !== pendingDeleteId);
-      closeDeleteModal();
-      showToast(`Unit ${label} dihapus dari master data.`);
-      renderAll();
+      const ok = await mutate(() => authRpc('admin_delete_equipment', { p_eq_id: id }), `Unit ${label} dihapus dari master data.`);
+      if (ok) closeDeleteModal();
     }
 
     /* =========================================================================

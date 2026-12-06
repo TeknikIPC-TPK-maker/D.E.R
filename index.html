@@ -61,7 +61,6 @@
     --color-rose-600: oklch(58.6% 0.253 17.585);
     --color-rose-700: oklch(51.4% 0.222 16.935);
     --color-rose-800: oklch(45.5% 0.188 13.697);
-    --color-rose-900: oklch(41% 0.159 10.272);
     --color-slate-50: oklch(98.4% 0.003 247.858);
     --color-slate-100: oklch(96.8% 0.007 247.896);
     --color-slate-200: oklch(92.9% 0.013 255.508);
@@ -429,6 +428,9 @@
   }
   .max-h-64 {
     max-height: calc(var(--spacing) * 64);
+  }
+  .max-h-80 {
+    max-height: calc(var(--spacing) * 80);
   }
   .max-h-\[560px\] {
     max-height: 560px;
@@ -916,6 +918,12 @@
   .py-4 {
     padding-block: calc(var(--spacing) * 4);
   }
+  .py-5 {
+    padding-block: calc(var(--spacing) * 5);
+  }
+  .py-6 {
+    padding-block: calc(var(--spacing) * 6);
+  }
   .py-10 {
     padding-block: calc(var(--spacing) * 10);
   }
@@ -1115,9 +1123,6 @@
   .text-rose-800 {
     color: var(--color-rose-800);
   }
-  .text-rose-900 {
-    color: var(--color-rose-900);
-  }
   .text-sky-400 {
     color: var(--color-sky-400);
   }
@@ -1222,6 +1227,13 @@
     transition-property: transform, translate, scale, rotate;
     transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
     transition-duration: var(--tw-duration, var(--default-transition-duration));
+  }
+  .select-none {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .group-open\:rotate-180:is(:where(.group):is([open], :popover-open, :open) *) {
+    rotate: 180deg;
   }
   @media (hover: hover) {
     .group-hover\:text-sky-700:is(:where(.group):hover *) {
@@ -1338,6 +1350,9 @@
     .lg\:col-span-7 {
       grid-column: span 7 / span 7;
     }
+    .lg\:grid-cols-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
     .lg\:grid-cols-4 {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
@@ -1352,6 +1367,9 @@
     }
   }
   @media (width >= 80rem) {
+    .xl\:grid-cols-4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
     .xl\:grid-cols-6 {
       grid-template-columns: repeat(6, minmax(0, 1fr));
     }
@@ -2179,6 +2197,15 @@
       .input-grid { display: grid; grid-template-columns: 112px minmax(0, 1fr) 222px 28px; column-gap: 16px; align-items: center; }
     }
 
+    /* Saklar buka/kunci */
+    .switch { position: relative; width: 34px; height: 20px; border-radius: 9999px; background: #cbd5e1;
+              transition: background .2s; flex-shrink: 0; cursor: pointer; }
+    .switch span { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 9999px;
+                   background: #fff; box-shadow: 0 1px 2px rgba(15,23,42,.25); transition: transform .2s; }
+    .switch.on { background: #10b981; }
+    .switch.on span { transform: translateX(14px); }
+    .switch:focus-visible { outline: 2px solid #0ea5e9; outline-offset: 2px; }
+
     /* Saat menyimpan ke server */
     body.is-busy { cursor: progress; }
     body.is-busy .modal button[type="submit"], body.is-busy .stat-btn { opacity: .6; pointer-events: none; }
@@ -2548,6 +2575,34 @@
     <!-- ========================================================= -->
     <section id="view-master" class="hidden space-y-3">
       <div id="masterAccessBanner"></div>
+
+      <!-- Kontrol kunci master per terminal + riwayat (khusus Admin Pusat) -->
+      <div id="masterControlCard" class="card overflow-hidden hidden">
+        <div class="px-4 py-2.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="section-title"><i class="fa-solid fa-user-lock text-slate-400 mr-1.5"></i>Kontrol Edit Master Alat</h2>
+            <p class="section-sub">Buka agar PIC bisa menambah/mengubah/menghapus alat terminalnya. Kunci kembali setelah data final.</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span id="masterControlSummary" class="text-[11px] text-slate-500 mr-1"></span>
+            <button type="button" onclick="setMasterOpen('ALL', false)" class="btn btn-light btn-sm"><i class="fa-solid fa-lock"></i>Kunci semua</button>
+            <button type="button" onclick="setMasterOpen('ALL', true)" class="btn btn-light btn-sm"><i class="fa-solid fa-lock-open"></i>Buka semua</button>
+          </div>
+        </div>
+        <div id="masterControlGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-px bg-slate-100"></div>
+        <details id="masterLogBox" class="border-t border-slate-100 group" ontoggle="if (this.open) renderMasterLog()">
+          <summary class="px-4 py-2.5 text-xs font-semibold text-slate-700 cursor-pointer select-none flex items-center justify-between hover:bg-slate-50">
+            <span><i class="fa-solid fa-clock-rotate-left text-slate-400 mr-1.5"></i>Riwayat Perubahan Master <span id="masterLogCount" class="font-normal text-slate-400"></span></span>
+            <i class="fa-solid fa-chevron-down text-[10px] text-slate-400 transition-transform group-open:rotate-180"></i>
+          </summary>
+          <div class="max-h-80 overflow-y-auto thin-scroll border-t border-slate-100">
+            <table class="tbl">
+              <thead><tr><th>Waktu</th><th>Akun</th><th>Terminal</th><th>Aksi</th><th>Unit</th><th>Detail</th></tr></thead>
+              <tbody id="masterLogBody"></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
 
       <!-- Manajemen PIN akses (khusus Admin Pusat) -->
       <div id="pinManagerCard" class="card overflow-hidden hidden">
@@ -2972,6 +3027,9 @@
     const getActiveTicket = eqId => breakdownTickets.find(t => t.eqId === eqId && !isTicketClosed(t));
     const isCentralAdmin = () => isLoggedIn && currentRole === 'PUSAT';
     const canEditArea = areaCode => isLoggedIn && (currentRole === 'PUSAT' || currentRole === areaCode);
+    const isMasterOpen = areaCode => (AREAS.find(a => a.code === areaCode) || {}).masterOpen !== false;
+    /** Ubah master alat: Pusat selalu; PIC hanya terminal sendiri & bila dibuka Pusat. */
+    const canEditMaster = areaCode => canEditArea(areaCode) && (isCentralAdmin() || isMasterOpen(areaCode));
 
     /** Lama hari antara dua tanggal ISO (tanggal selesai kosong = hari ini). */
     function calcDowntimeDays(bdDate, closedDate) {
@@ -3240,7 +3298,9 @@
       PIN_WEAK: 'PIN terlalu mudah ditebak (angka sama / berurutan).',
       PIN_DUPLICATE: 'PIN tidak boleh sama dengan PIN akun lain.',
       TICKET_NOT_FOUND: 'Tiket tidak ditemukan (mungkin sudah dihapus).',
-      CODE_REQUIRED: 'Kode unit wajib diisi.'
+      CODE_REQUIRED: 'Kode unit wajib diisi.',
+      NOT_FOUND: 'Data tidak ditemukan (mungkin sudah dihapus).',
+      MASTER_LOCKED: 'Master alat terminal ini sedang DIKUNCI oleh Pusat. Hubungi Pusat untuk membukanya.'
     };
 
     async function sbFetch(path, options = {}) {
@@ -3285,7 +3345,10 @@
         sbSelect('daily_submissions', `&report_date=eq.${getTodayISO()}`)
       ]);
       const subMap = Object.fromEntries(subs.map(x => [x.area_code, wibTime(x.submitted_at)]));
-      AREAS = areas.map(a => ({ code: a.code, name: a.name, group: a.grp, pic: a.pic, submittedAt: subMap[a.code] || null }));
+      AREAS = areas.map(a => ({
+        code: a.code, name: a.name, group: a.grp, pic: a.pic, submittedAt: subMap[a.code] || null,
+        masterOpen: a.master_open !== false, masterChangedAt: a.master_changed_at || null
+      }));
       masterEquipment = eqs.map(e => ({
         id: e.id, area: e.area_code, code: e.code, category: e.category, isK3: e.is_k3,
         readiness: e.readiness, note: e.note || '', mitigation: e.mitigation || ''
@@ -3302,7 +3365,7 @@
       populateAreaSelects();
       if (!isLoggedIn) return;
       if (isCentralAdmin() && currentTab === 'master') {
-        try { await loadPinList(); } catch (e) { handleApiError(e); }
+        try { await Promise.all([loadPinList(), loadMasterLog()]); } catch (e) { handleApiError(e); }
       }
       renderAll();
     }
@@ -3399,6 +3462,8 @@
       sessionToken = null;
       pinList = [];
       pinListLoaded = false;
+      masterLog = [];
+      masterLogLoaded = false;
       revealedPins.clear();
       clearTimeout(idleTimer);
       Object.keys(MODAL_CLOSERS).forEach(id => closeModal(id));
@@ -4570,14 +4635,18 @@
      * ========================================================================= */
     function renderMasterTable() {
       const pusat = isCentralAdmin();
-      $('btnAddMasterUnit').classList.toggle('hidden', !isLoggedIn);
+      $('btnAddMasterUnit').classList.toggle('hidden', !(pusat || canEditMaster(currentRole)));
 
       const banner = $('masterAccessBanner');
-      banner.className = `flex items-center gap-2 px-3 py-2 rounded-lg border text-[11px] ${pusat ? 'bg-sky-50 border-sky-200 text-sky-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900'}`;
+      const open = !pusat && isMasterOpen(currentRole);
+      banner.className = `flex items-center gap-2 px-3 py-2 rounded-lg border text-[11px] ${pusat ? 'bg-sky-50 border-sky-200 text-sky-900' : open ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`;
       banner.innerHTML = pusat
-        ? `<i class="fa-solid fa-crown text-sky-600"></i><span><b class="font-semibold">Mode Admin Pusat</b> — dapat menambah, mengubah, dan menghapus alat di semua terminal, serta mengatur PIN.</span>`
-        : `<i class="fa-solid fa-pen-to-square text-emerald-600"></i><span><b class="font-semibold">Kelola alat ${escapeHTML(getAreaName(currentRole))}</b> — Anda dapat menambah, mengubah, dan menghapus alat khusus terminal Anda.</span>`;
+        ? `<i class="fa-solid fa-crown text-sky-600"></i><span><b class="font-semibold">Mode Admin Pusat</b> — kelola alat semua terminal, buka/kunci edit master untuk PIC, dan atur PIN.</span>`
+        : open
+          ? `<i class="fa-solid fa-lock-open text-emerald-600"></i><span><b class="font-semibold">Edit master DIBUKA oleh Pusat</b> — Anda dapat menambah, mengubah, dan menghapus alat ${escapeHTML(getAreaName(currentRole))}. Setiap perubahan tercatat & terlihat oleh Pusat.</span>`
+          : `<i class="fa-solid fa-lock text-amber-600"></i><span><b class="font-semibold">Edit master DIKUNCI oleh Pusat</b> — data alat ${escapeHTML(getAreaName(currentRole))} hanya dapat dilihat. Hubungi Pusat bila perlu menambah/mengubah alat. (Update status harian tetap bisa di Input Harian.)</span>`;
 
+      renderMasterControl();
       renderPinManager();
 
       const areaEl = $('filterMasterArea');
@@ -4611,25 +4680,98 @@
           <td class="whitespace-nowrap">${u.isK3 ? k3Tag() : '<span class="text-slate-400">Reguler</span>'}</td>
           <td class="text-center">${statusChip(u.readiness)}</td>
           <td class="text-center whitespace-nowrap">
-            ${canEditArea(u.area)
+            ${canEditMaster(u.area)
               ? `<div class="flex items-center justify-center gap-1.5">
                    <button type="button" onclick="openMasterModal('${u.id}')" class="btn btn-soft btn-sm"><i class="fa-solid fa-pen"></i>Edit</button>
                    <button type="button" onclick="openDeleteModal('${u.id}')" class="btn btn-soft-danger btn-sm"><i class="fa-solid fa-trash-can"></i>Hapus</button>
                  </div>`
-              : `<span class="text-xs text-slate-400 font-medium"><i class="fa-solid fa-lock mr-1"></i>Terkunci</span>`}
+              : `<span class="text-xs text-slate-400 font-medium"><i class="fa-solid fa-lock mr-1"></i>${canEditArea(u.area) ? 'Dikunci Pusat' : 'Terkunci'}</span>`}
           </td>
         </tr>`).join('');
     }
 
+    /* ---------- Kontrol buka/kunci master & riwayat (Admin Pusat) ---------- */
+    let masterLog = [];
+    let masterLogLoaded = false;
+
+    async function loadMasterLog() {
+      if (!isCentralAdmin()) { masterLog = []; return; }
+      masterLog = (await authRpc('admin_list_master_log', { p_limit: 200 })) || [];
+      masterLogLoaded = true;
+    }
+
+    function wibDateTime(ts) {
+      return new Date(ts).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function renderMasterControl() {
+      const card = $('masterControlCard');
+      card.classList.toggle('hidden', !isCentralAdmin());
+      if (!isCentralAdmin()) return;
+
+      const areas = orderedAreas();
+      const openCount = areas.filter(a => a.masterOpen).length;
+      $('masterControlSummary').innerHTML =
+        `<span class="text-emerald-600 font-medium">${openCount} dibuka</span> · <span class="font-medium">${areas.length - openCount} dikunci</span>`;
+
+      $('masterControlGrid').innerHTML = areas.map(a => {
+        const n = masterEquipment.filter(e => e.area === a.code).length;
+        return `<div class="bg-white px-3 py-2.5 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-xs font-semibold text-slate-900 truncate">${escapeHTML(a.name)}</div>
+            <div class="text-[10.5px] text-slate-400 truncate">${n} unit · <span class="${a.masterOpen ? 'text-emerald-600' : 'text-slate-500'} font-medium">${a.masterOpen ? 'Dibuka' : 'Dikunci'}</span>${a.masterChangedAt ? ` · ${escapeHTML(wibDateTime(a.masterChangedAt))}` : ''}</div>
+          </div>
+          <button type="button" role="switch" aria-checked="${a.masterOpen}" title="${a.masterOpen ? 'Kunci' : 'Buka'} edit master ${escapeHTML(a.name)}"
+            onclick="setMasterOpen('${a.code}', ${!a.masterOpen})" class="switch ${a.masterOpen ? 'on' : ''}"><span></span></button>
+        </div>`;
+      }).join('');
+
+      if (!masterLogLoaded) {
+        $('masterLogCount').textContent = '';
+        loadMasterLog().then(() => { $('masterLogCount').textContent = `(${masterLog.length})`; renderMasterLog(); }).catch(handleApiError);
+      } else {
+        $('masterLogCount').textContent = `(${masterLog.length})`;
+        renderMasterLog();
+      }
+    }
+
+    function renderMasterLog() {
+      const body = $('masterLogBody');
+      if (!masterLogLoaded) { body.innerHTML = `<tr><td colspan="6" class="py-5 text-center text-slate-400">Memuat riwayat…</td></tr>`; return; }
+      if (!masterLog.length) { body.innerHTML = `<tr><td colspan="6" class="py-5 text-center text-slate-400">Belum ada perubahan tercatat.</td></tr>`; return; }
+      const ACT = {
+        TAMBAH: 'bg-emerald-50 text-emerald-700', UBAH: 'bg-sky-50 text-sky-700', HAPUS: 'bg-rose-50 text-rose-700',
+        KUNCI: 'bg-slate-100 text-slate-700', BUKA: 'bg-amber-50 text-amber-800'
+      };
+      body.innerHTML = masterLog.map(l => `<tr>
+        <td class="whitespace-nowrap text-slate-500 tabular-nums">${escapeHTML(wibDateTime(l.at))}</td>
+        <td class="whitespace-nowrap">${escapeHTML(accountName(l.account_code))}</td>
+        <td class="whitespace-nowrap text-slate-500">${l.area_code === 'ALL' ? 'Semua terminal' : escapeHTML(getAreaName(l.area_code || '-'))}</td>
+        <td><span class="chip ${ACT[l.action] || 'bg-slate-100 text-slate-600'}">${escapeHTML(l.action)}</span></td>
+        <td class="whitespace-nowrap font-medium text-slate-900">${escapeHTML(l.eq_code || '—')}</td>
+        <td class="text-slate-600">${escapeHTML(l.detail || '')}</td>
+      </tr>`).join('');
+    }
+
+    async function setMasterOpen(code, open) {
+      if (!isCentralAdmin()) return;
+      const label = code === 'ALL' ? 'semua terminal' : getAreaName(code);
+      await mutate(async () => {
+        await authRpc('admin_set_master_open', { p_area: code, p_open: open });
+        await loadMasterLog();
+      }, `Edit master ${label} ${open ? 'DIBUKA untuk PIC' : 'DIKUNCI'}.`);
+    }
+
     function openMasterModal(eqId = null) {
       if (!isLoggedIn) return;
+      if (!eqId && !isCentralAdmin() && !canEditMaster(currentRole)) { showToast(ERROR_TEXT.MASTER_LOCKED, 'error'); return; }
       const lockArea = !isCentralAdmin();
       $('masterAreaInput').disabled = lockArea;
 
       if (eqId) {
         const unit = getUnit(eqId);
         if (!unit) return;
-        if (!canEditArea(unit.area)) { showToast('Akses ditolak: unit ini milik terminal lain.', 'error'); return; }
+        if (!canEditMaster(unit.area)) { showToast(canEditArea(unit.area) ? ERROR_TEXT.MASTER_LOCKED : 'Akses ditolak: unit ini milik terminal lain.', 'error'); return; }
         $('masterEditId').value = unit.id;
         $('masterModalTitle').textContent = `Edit Master Alat — ${unit.code}`;
         $('masterAreaInput').value = unit.area;
@@ -4655,7 +4797,7 @@
       e.preventDefault();
       const editId = $('masterEditId').value;
       const area = isCentralAdmin() ? $('masterAreaInput').value : currentRole;
-      if (!canEditArea(area)) { showToast('Akses ditolak: Anda hanya dapat mengelola alat terminal Anda.', 'error'); return; }
+      if (!canEditMaster(area)) { showToast(canEditArea(area) ? ERROR_TEXT.MASTER_LOCKED : 'Akses ditolak: Anda hanya dapat mengelola alat terminal Anda.', 'error'); return; }
       const code = $('masterCodeInput').value.trim().toUpperCase();
       const category = $('masterCategoryInput').value;
       const isK3 = $('masterIsK3Input').checked;
@@ -4675,7 +4817,7 @@
     function openDeleteModal(eqId) {
       const unit = getUnit(eqId);
       if (!unit) return;
-      if (!canEditArea(unit.area)) { showToast('Akses ditolak: unit ini milik terminal lain.', 'error'); return; }
+      if (!canEditMaster(unit.area)) { showToast(canEditArea(unit.area) ? ERROR_TEXT.MASTER_LOCKED : 'Akses ditolak: unit ini milik terminal lain.', 'error'); return; }
       pendingDeleteId = eqId;
       $('deleteTargetLabel').textContent = `${unit.code} (${getAreaName(unit.area)})`;
       openModal('deleteMasterModal');
@@ -4690,7 +4832,7 @@
       if (!pendingDeleteId) return;
       const id = pendingDeleteId;
       const unit = getUnit(id);
-      if (!unit || !canEditArea(unit.area)) return;
+      if (!unit || !canEditMaster(unit.area)) return;
       const label = unit ? `${unit.code} (${getAreaName(unit.area)})` : 'Unit';
       const ok = await mutate(() => authRpc('admin_delete_equipment', { p_eq_id: id }), `Unit ${label} dihapus dari master data.`);
       if (ok) closeDeleteModal();

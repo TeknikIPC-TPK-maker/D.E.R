@@ -2597,7 +2597,7 @@
       <div class="card overflow-hidden">
         <div class="px-4 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-1 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500">
           <span>Database Master Aset Alat IPC TPK (<span id="masterTotalLabel">0 Unit</span>)</span>
-          <span class="normal-case tracking-normal font-normal text-slate-400">Hanya Admin Pusat yang berhak mengubah master aset</span>
+          <span class="normal-case tracking-normal font-normal text-slate-400">PIC mengelola alat terminalnya sendiri · Pusat mengelola semua terminal</span>
         </div>
         <div class="overflow-x-auto thin-scroll">
           <table class="tbl">
@@ -3239,7 +3239,8 @@
       PIN_FORMAT: 'PIN harus 4–6 angka.',
       PIN_WEAK: 'PIN terlalu mudah ditebak (angka sama / berurutan).',
       PIN_DUPLICATE: 'PIN tidak boleh sama dengan PIN akun lain.',
-      TICKET_NOT_FOUND: 'Tiket tidak ditemukan (mungkin sudah dihapus).'
+      TICKET_NOT_FOUND: 'Tiket tidak ditemukan (mungkin sudah dihapus).',
+      CODE_REQUIRED: 'Kode unit wajib diisi.'
     };
 
     async function sbFetch(path, options = {}) {
@@ -4569,13 +4570,13 @@
      * ========================================================================= */
     function renderMasterTable() {
       const pusat = isCentralAdmin();
-      $('btnAddMasterUnit').classList.toggle('hidden', !pusat);
+      $('btnAddMasterUnit').classList.toggle('hidden', !isLoggedIn);
 
       const banner = $('masterAccessBanner');
-      banner.className = `flex items-center gap-2 px-3 py-2 rounded-lg border text-[11px] ${pusat ? 'bg-sky-50 border-sky-200 text-sky-900' : 'bg-rose-50 border-rose-200 text-rose-900'}`;
+      banner.className = `flex items-center gap-2 px-3 py-2 rounded-lg border text-[11px] ${pusat ? 'bg-sky-50 border-sky-200 text-sky-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900'}`;
       banner.innerHTML = pusat
-        ? `<i class="fa-solid fa-crown text-sky-600"></i><span><b class="font-semibold">Mode Admin Pusat</b> — dapat menambah, mengubah label K3, dan menghapus unit.</span>`
-        : `<i class="fa-solid fa-lock text-rose-600"></i><span><b class="font-semibold">Read-only</b> — PIC ${escapeHTML(getAreaName(currentRole))} tidak dapat mengubah master aset. Hubungi Admin Pusat.</span>`;
+        ? `<i class="fa-solid fa-crown text-sky-600"></i><span><b class="font-semibold">Mode Admin Pusat</b> — dapat menambah, mengubah, dan menghapus alat di semua terminal, serta mengatur PIN.</span>`
+        : `<i class="fa-solid fa-pen-to-square text-emerald-600"></i><span><b class="font-semibold">Kelola alat ${escapeHTML(getAreaName(currentRole))}</b> — Anda dapat menambah, mengubah, dan menghapus alat khusus terminal Anda.</span>`;
 
       renderPinManager();
 
@@ -4610,7 +4611,7 @@
           <td class="whitespace-nowrap">${u.isK3 ? k3Tag() : '<span class="text-slate-400">Reguler</span>'}</td>
           <td class="text-center">${statusChip(u.readiness)}</td>
           <td class="text-center whitespace-nowrap">
-            ${pusat
+            ${canEditArea(u.area)
               ? `<div class="flex items-center justify-center gap-1.5">
                    <button type="button" onclick="openMasterModal('${u.id}')" class="btn btn-soft btn-sm"><i class="fa-solid fa-pen"></i>Edit</button>
                    <button type="button" onclick="openDeleteModal('${u.id}')" class="btn btn-soft-danger btn-sm"><i class="fa-solid fa-trash-can"></i>Hapus</button>
@@ -4621,11 +4622,14 @@
     }
 
     function openMasterModal(eqId = null) {
-      if (!isCentralAdmin()) { showToast('Akses ditolak! Hanya Admin Pusat yang dapat mengelola Master Alat.', 'error'); return; }
+      if (!isLoggedIn) return;
+      const lockArea = !isCentralAdmin();
+      $('masterAreaInput').disabled = lockArea;
 
       if (eqId) {
         const unit = getUnit(eqId);
         if (!unit) return;
+        if (!canEditArea(unit.area)) { showToast('Akses ditolak: unit ini milik terminal lain.', 'error'); return; }
         $('masterEditId').value = unit.id;
         $('masterModalTitle').textContent = `Edit Master Alat — ${unit.code}`;
         $('masterAreaInput').value = unit.area;
@@ -4636,7 +4640,7 @@
         const fa = $('filterMasterArea').value;
         $('masterEditId').value = '';
         $('masterModalTitle').textContent = 'Tambah Unit Alat Baru';
-        $('masterAreaInput').value = fa && fa !== 'ALL' ? fa : 'TP1_Z1';
+        $('masterAreaInput').value = lockArea ? currentRole : (fa && fa !== 'ALL' ? fa : orderedAreas()[0].code);
         $('masterCodeInput').value = '';
         $('masterCategoryInput').value = 'MOVER';
         $('masterIsK3Input').checked = false;
@@ -4649,10 +4653,9 @@
 
     async function saveMasterModal(e) {
       e.preventDefault();
-      if (!isCentralAdmin()) { showToast('Akses ditolak! Hanya Admin Pusat yang dapat menyimpan Master Alat.', 'error'); return; }
-
       const editId = $('masterEditId').value;
-      const area = $('masterAreaInput').value;
+      const area = isCentralAdmin() ? $('masterAreaInput').value : currentRole;
+      if (!canEditArea(area)) { showToast('Akses ditolak: Anda hanya dapat mengelola alat terminal Anda.', 'error'); return; }
       const code = $('masterCodeInput').value.trim().toUpperCase();
       const category = $('masterCategoryInput').value;
       const isK3 = $('masterIsK3Input').checked;
@@ -4670,9 +4673,9 @@
     }
 
     function openDeleteModal(eqId) {
-      if (!isCentralAdmin()) { showToast('Akses ditolak! PIC Area tidak berhak menghapus unit.', 'error'); return; }
       const unit = getUnit(eqId);
       if (!unit) return;
+      if (!canEditArea(unit.area)) { showToast('Akses ditolak: unit ini milik terminal lain.', 'error'); return; }
       pendingDeleteId = eqId;
       $('deleteTargetLabel').textContent = `${unit.code} (${getAreaName(unit.area)})`;
       openModal('deleteMasterModal');
@@ -4684,9 +4687,10 @@
     }
 
     async function confirmDeleteMasterUnit() {
-      if (!isCentralAdmin() || !pendingDeleteId) return;
+      if (!pendingDeleteId) return;
       const id = pendingDeleteId;
       const unit = getUnit(id);
+      if (!unit || !canEditArea(unit.area)) return;
       const label = unit ? `${unit.code} (${getAreaName(unit.area)})` : 'Unit';
       const ok = await mutate(() => authRpc('admin_delete_equipment', { p_eq_id: id }), `Unit ${label} dihapus dari master data.`);
       if (ok) closeDeleteModal();
